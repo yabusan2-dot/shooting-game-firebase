@@ -114,7 +114,70 @@ const db = firebase.database();
 
 <input type="file" id="loadInput">
 
+<audio id="se-shot" src="./mlaser_effect.wav" preload="auto"></audio>
+<audio id="se-enemy-shot" src="./elaser_effect.wav" preload="auto"></audio>
+<audio id="se-explosion" src="./explosion_Multi.wav" preload="auto"></audio>
+<audio id="se-myexplosion" src="./warp_Multi.wav" preload="auto"></audio>
+<audio id="bgm" src="./mixed_bgm.wav" loop></audio>
+
+
 <script>
+  const bgm = document.getElementById('bgm');
+
+  function onKeyDown(e) {
+    // 大文字・小文字やIME変換中をケア
+    if (e.isComposing) return;
+
+    if (e.code === 'KeyS') { // または e.key.toLowerCase() === 's'
+      bgm.volume = 0.5; // 必要に応じて音量調整（0.0〜1.0）
+      bgm.play().catch((err) => {
+        console.warn('再生に失敗しました:', err);
+      });
+
+      // スタート時の1回だけ反応させたい場合はリスナーを解除
+      window.removeEventListener('keydown', onKeyDown);
+    }
+  }
+
+  window.addEventListener('keydown', onKeyDown);
+</script>
+
+<script>
+  // SE再生用の共通関数
+  function playSE(id, volume = 0.5) {
+    const baseAudio = document.getElementById(id);
+    if (!baseAudio) return;
+
+    // 要素を複製して同時発音・連射に対応
+    const sound = baseAudio.cloneNode();
+    sound.volume = volume;
+    sound.play().catch(() => {});
+  }
+
+  // --- ゲーム内の判定・発射処理での呼び出し例 ---
+  function shootPlayerBullet() {
+    // 弾の生成処理...
+    playSE('se-shot', 0.2); // 連射する音は少し小さめが聞きやすい
+  }
+
+  function shootEnemyBullet() {
+    // 弾の生成処理...
+    playSE('se-enemy-shot', 0.2); // 連射する音は少し小さめが聞きやすい
+  }
+
+  function onEnemyDestroyed() {
+    // 爆発エフェクト処理...
+    playSE('se-explosion', 0.7);
+  }
+  
+  function onmyDestroyed() {
+    // 爆発エフェクト処理...
+    playSE('se-myexplosion', 0.7);
+  }
+</script>
+
+<script>
+
 const canvas = document.getElementById("gameCanvas");
 const ctx = canvas.getContext("2d");
 
@@ -355,6 +418,7 @@ function update() {
   if (keys["Space"]) {
     if (player.bullets.length === 0 || player.bullets[player.bullets.length - 1].y < player.y - 50) {
       shootPlayer();
+      shootPlayerBullet();
     }
   }
 
@@ -373,6 +437,7 @@ function update() {
         width: 4,
         height: 10
       });
+      shootEnemyBullet();
       e.shootTimer = Math.floor(Math.random() * 60) + 60;
     }
     if (e.y > canvas.height) enemies.splice(ei, 1);
@@ -397,6 +462,7 @@ i = 0;
     enemies.forEach((e, ei) => {
       if (isColliding(b, e)) {
         createExplosion(e.x + e.width / 2, e.y + e.height / 2);
+        onEnemyDestroyed();
         player.bullets.splice(bi, 1);
         enemies.splice(ei, 1);
         score += 10;
@@ -430,6 +496,7 @@ i = 0;
 
   enemies.forEach(e => {
     if (isColliding(player, e)) {
+      onmyDestroyed();
       gameOver = true;
       showNameInput();
     }
@@ -437,6 +504,7 @@ i = 0;
 
   enemyBullets.forEach(b => {
     if (isColliding(player, b)) {
+      onmyDestroyed();
       gameOver = true;
       showNameInput();
     }
@@ -529,6 +597,7 @@ setInterval(() => {
   update();
   draw();
 }, 1000 / 60);
+
 
 //setInterval(spawnEnemy, Einterval);
 
